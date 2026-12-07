@@ -1,12 +1,20 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
-    <ProjectConfiguration Include="Debug|x64">
-      <Configuration>Debug</Configuration>
+    <ProjectConfiguration Include="CSS Debug|x64">
+      <Configuration>CSS Debug</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
-    <ProjectConfiguration Include="Release|x64">
-      <Configuration>Release</Configuration>
+    <ProjectConfiguration Include="CSS Release|x64">
+      <Configuration>CSS Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="MM Debug|x64">
+      <Configuration>MM Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="MM Release|x64">
+      <Configuration>MM Release</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
   </ItemGroup>
@@ -18,14 +26,14 @@
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='CSS Debug|x64' Or '$(Configuration)|$(Platform)'=='MM Debug|x64'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
     <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>false</WholeProgramOptimization>
     <CharacterSet>MultiByte</CharacterSet>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='CSS Release|x64' Or '$(Configuration)|$(Platform)'=='MM Release|x64'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v145</PlatformToolset>
@@ -37,19 +45,20 @@
   </ImportGroup>
   <ImportGroup Label="Shared">
   </ImportGroup>
-  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
-  </ImportGroup>
-  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+  <ImportGroup Label="PropertySheets" Condition="'$(Platform)'=='x64'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Platform)'=='x64'">
-    <LinkIncremental Condition="'$(Configuration)'=='Debug'">true</LinkIncremental>
-    <LinkIncremental Condition="'$(Configuration)'=='Release'">false</LinkIncremental>
+    <OutDir Condition="'$(Configuration)'=='CSS Debug' Or '$(Configuration)'=='MM Debug'">..\x64\Debug\</OutDir>
+    <OutDir Condition="'$(Configuration)'=='CSS Release' Or '$(Configuration)'=='MM Release'">..\x64\Release\</OutDir>
+    <TargetName Condition="'$(Configuration)'=='CSS Debug' Or '$(Configuration)'=='CSS Release'">test2_css</TargetName>
+    <TargetName Condition="'$(Configuration)'=='MM Debug' Or '$(Configuration)'=='MM Release'">test2_momentum</TargetName>
+    <IntDir>$(OutDir)obj\$(TargetName)\</IntDir>
+    <LinkIncremental Condition="'$(Configuration)'=='CSS Debug' Or '$(Configuration)'=='MM Debug'">true</LinkIncremental>
+    <LinkIncremental Condition="'$(Configuration)'=='CSS Release' Or '$(Configuration)'=='MM Release'">false</LinkIncremental>
   </PropertyGroup>
-  <!-- Client (TF), public Source SDK 2013 Windows x64 Debug/Release, without /retail or /ltcg. -->
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='CSS Debug|x64' Or '$(Configuration)|$(Platform)'=='MM Debug|x64'">
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
       <WholeProgramOptimization>false</WholeProgramOptimization>
@@ -61,7 +70,8 @@
       <TreatWarningAsError>false</TreatWarningAsError>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <SDLCheck>false</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;_WINDOWS;_USRDLL;TEST2_EXPORTS;_CRT_SECURE_NO_WARNINGS;NOMINMAX;WIN32_LEAN_AND_MEAN;_WIN64;WIN64;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(Configuration)'=='CSS Debug'">BUILD_CSS;_DEBUG;_CRT_SECURE_NO_WARNINGS;NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(Configuration)'=='MM Debug'">BUILD_MOMENTUM;_DEBUG;_CRT_SECURE_NO_WARNINGS;NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -71,8 +81,9 @@
       <IntrinsicFunctions>false</IntrinsicFunctions>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <FloatingPointModel>Fast</FloatingPointModel>
-      <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <AdditionalOptions>/Zc:threadSafeInit- %(AdditionalOptions) /Gw /Zc:inline /Zc:__cplusplus /Zm200</AdditionalOptions>
+      <AdditionalIncludeDirectories Condition="'$(Configuration)'=='CSS Debug'">minhook/include;$(ProjectDir);$(ProjectDir)game\css;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories Condition="'$(Configuration)'=='MM Debug'">minhook/include;$(ProjectDir);$(ProjectDir)game\momentum;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/Zc:threadSafeInit- %(AdditionalOptions) /Zc:inline /Zc:__cplusplus</AdditionalOptions>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -83,7 +94,7 @@
       <TargetMachine>MachineX64</TargetMachine>
     </Link>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='CSS Release|x64' Or '$(Configuration)|$(Platform)'=='MM Release|x64'">
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
       <ExceptionHandling>false</ExceptionHandling>
@@ -94,45 +105,66 @@
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
-      <WholeProgramOptimization>false</WholeProgramOptimization>
+      <WholeProgramOptimization>true</WholeProgramOptimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <StringPooling>true</StringPooling>
-      <BufferSecurityCheck>true</BufferSecurityCheck>
+      <BufferSecurityCheck>false</BufferSecurityCheck>
       <ControlFlowGuard>false</ControlFlowGuard>
       <SDLCheck>false</SDLCheck>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
-      <RuntimeTypeInfo>true</RuntimeTypeInfo>
+      <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <FloatingPointModel>Fast</FloatingPointModel>
-      <PreprocessorDefinitions>NDEBUG;_WINDOWS;_USRDLL;TEST2_EXPORTS;_CRT_SECURE_NO_WARNINGS;NOMINMAX;WIN32_LEAN_AND_MEAN;_WIN64;WIN64;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(Configuration)'=='CSS Release'">BUILD_CSS;NDEBUG;_CRT_SECURE_NO_WARNINGS;NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(Configuration)'=='MM Release'">BUILD_MOMENTUM;NDEBUG;_CRT_SECURE_NO_WARNINGS;NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <AdditionalOptions>/Zc:threadSafeInit- %(AdditionalOptions) /Gw /Zc:inline /Zc:__cplusplus /Zm200</AdditionalOptions>
+      <AdditionalIncludeDirectories Condition="'$(Configuration)'=='CSS Release'">minhook/include;$(ProjectDir);$(ProjectDir)game\css;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories Condition="'$(Configuration)'=='MM Release'">minhook/include;$(ProjectDir);$(ProjectDir)game\momentum;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/Zc:threadSafeInit- %(AdditionalOptions) /Gw /Zc:inline /Zc:__cplusplus</AdditionalOptions>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <EnableUAC>false</EnableUAC>
       <GenerateManifest>false</GenerateManifest>
-      <EnableCOMDATFolding>false</EnableCOMDATFolding>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
-      <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
+      <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
       <TargetMachine>MachineX64</TargetMachine>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="core\globals.h" />
-    <ClInclude Include="hooks\hooks.h" />
     <ClInclude Include="features\commands.h" />
+    <ClInclude Include="features\config.h" />
     <ClInclude Include="features\movement.h" />
     <ClInclude Include="features\trainer.h" />
-    <ClInclude Include="utils\utils.h" />
-    <ClInclude Include="sdk\sdk.h" />
-    <ClInclude Include="sdk\cvar.h" />
-    <ClInclude Include="sdk\math.h" />
-    <ClInclude Include="sdk\crc32.h" />
+    <ClInclude Include="game\crc32.h" />
+    <ClInclude Include="game\css\client.h" />
+    <ClInclude Include="game\css\cvars.h" />
+    <ClInclude Include="game\css\datatables.h" />
+    <ClInclude Include="game\css\entity.h" />
+    <ClInclude Include="game\css\input.h" />
+    <ClInclude Include="game\css\offsets.h" />
+    <ClInclude Include="game\css\trace.h" />
+    <ClInclude Include="game\css\vgui.h" />
+    <ClInclude Include="game\hooks.h" />
+    <ClInclude Include="game\math.h" />
+    <ClInclude Include="game\momentum\client.h" />
+    <ClInclude Include="game\momentum\cvars.h" />
+    <ClInclude Include="game\momentum\datatables.h" />
+    <ClInclude Include="game\momentum\entity.h" />
+    <ClInclude Include="game\momentum\input.h" />
+    <ClInclude Include="game\momentum\memalloc.h" />
+    <ClInclude Include="game\momentum\offsets.h" />
+    <ClInclude Include="game\momentum\trace.h" />
+    <ClInclude Include="game\momentum\utlmemory.h" />
+    <ClInclude Include="game\momentum\utlvector.h" />
+    <ClInclude Include="game\momentum\vgui.h" />
+    <ClInclude Include="game\netvars.h" />
+    <ClInclude Include="game\sdk.h" />
+    <ClInclude Include="game\vector.h" />
     <ClInclude Include="minhook\include\MinHook.h" />
     <ClInclude Include="minhook\src\buffer.h" />
     <ClInclude Include="minhook\src\hde\hde32.h" />
@@ -141,21 +173,29 @@
     <ClInclude Include="minhook\src\hde\table32.h" />
     <ClInclude Include="minhook\src\hde\table64.h" />
     <ClInclude Include="minhook\src\trampoline.h" />
+    <ClInclude Include="utils.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="core\dllmain.cpp" />
-    <ClCompile Include="hooks\hooks.cpp" />
+    <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="features\commands.cpp" />
     <ClCompile Include="features\movement.cpp" />
     <ClCompile Include="features\trainer.cpp" />
-    <ClCompile Include="utils\utils.cpp" />
-    <ClCompile Include="sdk\math.cpp" />
-    <ClCompile Include="sdk\crc32.cpp" />
+    <ClCompile Include="game\crc32.cpp" />
+    <ClCompile Include="game\css\hooks.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'!='CSS Debug' And '$(Configuration)'!='CSS Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="game\math.cpp" />
+    <ClCompile Include="game\momentum\hooks.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'!='MM Debug' And '$(Configuration)'!='MM Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="game\netvars.cpp" />
+    <ClCompile Include="game\sdk.cpp" />
     <ClCompile Include="minhook\src\buffer.c" />
     <ClCompile Include="minhook\src\hde\hde32.c" />
     <ClCompile Include="minhook\src\hde\hde64.c" />
     <ClCompile Include="minhook\src\hook.c" />
     <ClCompile Include="minhook\src\trampoline.c" />
+    <ClCompile Include="utils.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

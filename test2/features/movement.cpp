@@ -1,27 +1,25 @@
 #include "features/movement.h"
-#include "core/globals.h"
-#include "sdk/math.h"
+
 #include <algorithm>
+
+#include "features/config.h"
+#include "game/math.h"
 
 namespace
 {
 	constexpr float MAX_STRAFE_ANGLE = 4.2f;
-	constexpr float MAX_WALL_ANGLE = 0.8f;
+	constexpr float MAX_WALL_STRAFE_ANGLE = 0.8f;
 	constexpr float SPEED_THRESHOLD = 250.0f;
 	constexpr float MAX_AIR_GAIN = 31.0f;
 
-	Vector s_oldVelocity(0.0f, 0.0f, 0.0f);
+	Vector s_oldVelocity;
 	CUserCmd s_oldCmd;
-	DWORD s_oldButtons = 0;
-	float s_mouseX = 0.0f;
+	std::uint32_t s_oldButtons;
+	float s_mouseX;
 
 	void AirAccelerate(Vector &velocity, const Vector &wishDir, float wishSpeed, float accel, float frameTime, bool halfAccel)
 	{
-		float wishSpd = wishSpeed;
-		if (wishSpd > 30.0f)
-		{
-			wishSpd = 30.0f;
-		}
+		float wishSpd = std::min(wishSpeed, 30.0f);
 
 		float currentSpeed = velocity.Dot(wishDir);
 		float addSpeed = wishSpd - currentSpeed;
@@ -30,11 +28,8 @@ namespace
 			return;
 		}
 
-		float accelSpeed = accel * wishSpeed * frameTime;
-		if (accelSpeed > addSpeed)
-		{
-			accelSpeed = addSpeed;
-		}
+		float accelSpeed = std::min(accel * wishSpeed * frameTime, addSpeed);
+
 		if (halfAccel)
 		{
 			accelSpeed *= 0.5f;
@@ -44,62 +39,58 @@ namespace
 		velocity.y += accelSpeed * wishDir.y;
 	}
 
-	std::pair<float, bool> TraceWall(CBasePlayer *pLocal, const Vector &velocity, const Vector &wishDir, float wishSpeed, float sideMove)
+	std::pair<float, bool> GetTargetYaw(CBasePlayer *local, const Vector &velocity, const Vector &wishDir, float wishSpeed, float sideMove)
 	{
-		Vector origin = pLocal->GetOrigin();
-		float tickInterval = g_pGlobalVars->interval_per_tick;
-		float airAccel = sv_airaccelerate->GetFloat();
+		Vector origin = local->GetOrigin();
+		float tickInterval = Interfaces::globalVars->interval_per_tick;
+		float airAccel = Cvars::sv_airaccelerate->GetFloat();
 
 		Vector newVelocity = velocity;
 		AirAccelerate(newVelocity, wishDir, wishSpeed, airAccel, tickInterval, false);
 
-		float height = roundf((pLocal->GetViewOffset().z - 2.0f) * 10.0f) / 10.0f;
-		Vector mins(-16.0f, -16.0f, 0.0f);
-		Vector maxs(16.0f, 16.0f, height);
-
 		Ray_t ray;
-		ray.Init(origin, origin + newVelocity * tickInterval * pLocal->GetLaggedMovementValue(), mins, maxs);
+		ray.Init(origin, origin + newVelocity * tickInterval * local->GetLaggedMovementValue(), local->GetMins(), local->GetMaxs());
 
-		trace_t trace{};
-		CTraceFilterSimple filter(pLocal, COLLISION_GROUP_PLAYER_MOVEMENT);
-		g_pEngineTrace->TraceRay(ray, MASK_PLAYERSOLID, &filter, &trace);
+		trace_t trace;
+		CTraceFilterSimple filter(local, COLLISION_GROUP_PLAYER_MOVEMENT);
+		Interfaces::engineTrace->TraceRay(ray, MASK_PLAYERSOLID, &filter, &trace);
 
-		float velocityYaw = VectorYaw(velocity);
-		if (!trace.DidHit() || trace.plane.normal.z >= 0.7f)
+		float velocityYaw = Math::VectorYaw(velocity);
+		if (trace.fraction >= 1.0f || trace.allsolid || trace.plane.normal.z >= 0.7f)
 		{
-			return { velocityYaw, false };
+			return std::pair(velocityYaw, false);
 		}
 
 		newVelocity = velocity;
 		AirAccelerate(newVelocity, wishDir, wishSpeed, airAccel, tickInterval, true);
 
-		float wallYaw = AngleNormalize(VectorYaw(trace.plane.normal) + VectorYaw(wishDir) - VectorYaw(newVelocity));
+		float wallYaw = Math::AngleNormalize(Math::VectorYaw(trace.plane.normal) + Math::VectorYaw(wishDir) - Math::VectorYaw(newVelocity));
 
-		if (sideMove * AngleNormalize(velocityYaw - wallYaw) > 0.0f)
+		if (sideMove * Math::AngleNormalize(velocityYaw - wallYaw) > 0.0f)
 		{
-			return { velocityYaw, false };
+			return std::pair(velocityYaw, false);
 		}
 
-		return { wallYaw, true };
+		return std::pair(wallYaw, true);
 	}
 
-	void ApplyAutostrafe(CUserCmd *cmd, CBasePlayer *pLocal)
+	void ApplyAutoStrafe(CUserCmd *cmd, CBasePlayer *local)
 	{
 		static QAngle oldAngles = cmd->viewangles;
 
-		if (g_bAutostrafeEnabled && (cmd->buttons & IN_JUMP) && pLocal->GetMoveType() < MOVETYPE_FLY)
+		if (Config::autoStrafeEnabled && (cmd->buttons & IN_JUMP) && local->GetMoveType() < MOVETYPE_FLY)
 		{
-			float strafeDir = s_mouseX != 0.0f ? s_mouseX : AngleNormalize(oldAngles.y - cmd->viewangles.y);
+			float strafeDir = s_mouseX != 0.0f ? s_mouseX : Math::AngleNormalize(oldAngles.y - cmd->viewangles.y);
 
 			if (strafeDir != 0.0f)
 			{
-				bool moveRight = strafeDir > 0.0f;
+				float sideSpeed = Cvars::cl_sidespeed->GetFloat();
 				cmd->buttons &= ~(IN_MOVELEFT | IN_MOVERIGHT);
-				cmd->buttons |= moveRight ? IN_MOVERIGHT : IN_MOVELEFT;
-				cmd->sidemove = moveRight ? 400.0f : -400.0f;
+				cmd->buttons |= strafeDir > 0.0f ? IN_MOVERIGHT : IN_MOVELEFT;
+				cmd->sidemove = strafeDir > 0.0f ? sideSpeed : -sideSpeed;
 			}
 
-			if (g_flOptiPower == 0.0f)
+			if (Config::optiPower == 0.0f)
 			{
 				std::swap(cmd->viewangles, oldAngles);
 				return;
@@ -109,17 +100,17 @@ namespace
 		oldAngles = cmd->viewangles;
 	}
 
-	void ApplyBunnyhop(CUserCmd *cmd, CBasePlayer *pLocal)
+	void ApplyBunnyhop(CUserCmd *cmd, CBasePlayer *local)
 	{
 		static bool oldJump = false;
 
-		if (!g_bBhopEnabled || !(cmd->buttons & IN_JUMP))
+		if (!Config::bhopEnabled || !(cmd->buttons & IN_JUMP))
 		{
 			oldJump = false;
 			return;
 		}
 
-		bool onGround = (pLocal->GetFlags() & FL_ONGROUND) != 0;
+		bool onGround = (local->GetFlags() & FL_ONGROUND) != 0;
 		if (onGround && !oldJump)
 		{
 			oldJump = true;
@@ -127,103 +118,117 @@ namespace
 		else
 		{
 			oldJump = false;
-			if (pLocal->GetWaterLevel() <= 1 && pLocal->GetMoveType() != MOVETYPE_LADDER)
+			if (local->GetWaterLevel() <= 1 && local->GetMoveType() != MOVETYPE_LADDER)
 			{
 				cmd->buttons &= ~IN_JUMP;
 			}
 		}
 	}
 
-	void ApplyOptimizer(float &mouseX, float frameTime, CBasePlayer *pLocal)
+	void ApplyOptimizer(float &mouseX, float frameTime, CBasePlayer *local)
 	{
 		if (mouseX == 0.0f || (s_oldCmd.forwardmove == 0.0f && s_oldCmd.sidemove == 0.0f))
+		{
 			return;
+		}
+
+		float mYaw = Cvars::m_yaw->GetFloat();
+		if (mYaw == 0.0f)
+		{
+			return;
+		}
 
 		QAngle angles(0, s_oldCmd.viewangles.y, 0);
 		Vector forward, right;
-		AngleVectors(angles, &forward, &right, nullptr);
+		Math::AngleVectors(angles, &forward, &right, nullptr);
 
 		Vector wishDir = forward * s_oldCmd.forwardmove + right * s_oldCmd.sidemove;
-		float wishSpeed = VectorNormalize(wishDir);
-		if (!(s_oldVelocity.Dot(wishDir) < MAX_AIR_GAIN))
+		float wishSpeed = Math::VectorNormalize(wishDir);
+		if (s_oldVelocity.Dot(wishDir) >= MAX_AIR_GAIN)
+		{
 			return;
+		}
 
-		Vector velocity = pLocal->GetVelocity();
-		if (fabsf(velocity.x) < 0.001f) velocity.x = 0.0f;
-		if (fabsf(velocity.y) < 0.001f) velocity.y = 0.0f;
-		if (fabsf(velocity.z) < 0.001f) velocity.z = 0.0f;
+		Vector velocity = local->GetVelocity();
+		if (std::abs(velocity.x) < 0.001f) velocity.x = 0.0f;
+		if (std::abs(velocity.y) < 0.001f) velocity.y = 0.0f;
+		if (std::abs(velocity.z) < 0.001f) velocity.z = 0.0f;
 
 		float speed = velocity.Length2D();
-		float mYaw = m_yaw->GetFloat();
-		float sens = sensitivity->GetFloat();
+		float sens = Cvars::sensitivity->GetFloat();
 
-		auto [targetYaw, useWallYaw] = TraceWall(pLocal, velocity, wishDir, wishSpeed, s_oldCmd.sidemove);
-		float yawDiff = AngleNormalize(targetYaw - VectorYaw(wishDir));
+		auto [targetYaw, useWallYaw] = GetTargetYaw(local, velocity, wishDir, wishSpeed, s_oldCmd.sidemove);
+
+		float yawDiff = Math::AngleNormalize(targetYaw - Math::VectorYaw(wishDir));
 		float angleDiff = (yawDiff < 0.0f ? -90.0f : 90.0f) - yawDiff;
 
-		float speedCoeff = g_flOptiPower == 1.0f ? 1.0f : fminf(speed / SPEED_THRESHOLD, 1.0f);
-		float power = g_flOptiPower * speedCoeff;
+		float speedCoeff = Config::optiPower == 1.0f ? 1.0f : std::min(speed / SPEED_THRESHOLD, 1.0f);
+		float power = Config::optiPower * speedCoeff;
 
-		if (g_flOptiPower != 1.0f)
+		if (Config::optiPower != 1.0f)
 		{
-			float absDiff = fabsf(angleDiff);
+			float absDiff = std::abs(angleDiff);
 
 			if (absDiff > MAX_STRAFE_ANGLE)
 			{
 				power *= MAX_STRAFE_ANGLE / absDiff;
 			}
 
-			if (useWallYaw && absDiff > MAX_WALL_ANGLE)
+			if (useWallYaw && absDiff > MAX_WALL_STRAFE_ANGLE)
 			{
-				power *= MAX_WALL_ANGLE / absDiff;
+				power *= MAX_WALL_STRAFE_ANGLE / absDiff;
 			}
 		}
 
-		frameTime *= RandomFloat(1.0f - g_flOptiRng, 1.0f + g_flOptiRng);
-		float targetMouseX = angleDiff * frameTime * g_flOptiGain / mYaw / g_pGlobalVars->interval_per_tick * speedCoeff;
+		frameTime *= Math::RandomFloat(1.0f - Config::optiRng, 1.0f + Config::optiRng);
+		float targetMouseX = angleDiff * frameTime * Config::optiGain / mYaw / Interfaces::globalVars->interval_per_tick * speedCoeff;
 
 		if ((targetMouseX * mouseX) < 0.0f && power != 1.0f)
 		{
 			if (useWallYaw)
 			{
-				power *= (g_flOptiPower * g_flOptiPower) * 0.5f;
+				power *= (Config::optiPower * Config::optiPower) * 0.5f;
 			}
-			else if (!g_bAutostrafeEnabled)
+			else if (!Config::autoStrafeEnabled)
 			{
-				power *= (g_flOptiPower * g_flOptiPower);
+				power *= (Config::optiPower * Config::optiPower);
 			}
 		}
 
 		power *= speedCoeff;
 		mouseX = (targetMouseX * power) + (1.0f - power) * mouseX;
-		mouseX = roundf(mouseX / sens) * sens;
+		mouseX = std::round(mouseX / sens) * sens;
 	}
 }
 
 namespace Movement
 {
-	void OnCreateMove(CUserCmd *cmd, CBasePlayer *pLocal)
+	void OnCreateMove(CUserCmd *cmd, CBasePlayer *local)
 	{
 		s_oldButtons = cmd->buttons;
 
-		ApplyAutostrafe(cmd, pLocal);
-		ApplyBunnyhop(cmd, pLocal);
+		ApplyAutoStrafe(cmd, local);
+		ApplyBunnyhop(cmd, local);
 
 		s_mouseX = 0.0f;
 		s_oldCmd = *cmd;
-		s_oldVelocity = pLocal->GetVelocity();
+		s_oldVelocity = local->GetVelocity();
 	}
 
-	void OnApplyMouse(float &mouseX, float frameTime, CBasePlayer *pLocal)
+	void OnApplyMouse(float &mouseX, float frameTime, CBasePlayer *local)
 	{
 		s_mouseX += mouseX;
 
-		if (!g_bOptimizerEnabled || !(s_oldButtons & IN_JUMP))
+		if (!Config::optimizerEnabled || !(s_oldButtons & IN_JUMP))
+		{
 			return;
+		}
 
-		if (!pLocal || pLocal->GetMoveType() > MOVETYPE_STEP)
+		if (!local || local->GetMoveType() > MOVETYPE_STEP)
+		{
 			return;
+		}
 
-		ApplyOptimizer(mouseX, frameTime, pLocal);
+		ApplyOptimizer(mouseX, frameTime, local);
 	}
 }

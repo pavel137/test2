@@ -1,8 +1,9 @@
 #pragma once
-#include "sdk/sdk.h"
+
+#include "game/sdk.h"
 
 namespace Trainer
 {
-	void Update(CUserCmd *cmd, CBasePlayer *pLocal);
-	void Render();
+	void OnCreateMove(CUserCmd *cmd, CBasePlayer *local);
+	void OnPaintTraverse(std::uintptr_t vguiPanel);
 }

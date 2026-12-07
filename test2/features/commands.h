@@ -1,6 +1,8 @@
 #pragma once
 
+#include "game/sdk.h"
+
 namespace Commands
 {
-	bool Handle(const char *cmdText);
+	bool OnCbufAddText(const char *cmdText);
 }

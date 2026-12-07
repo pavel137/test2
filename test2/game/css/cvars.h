@@ -1,7 +1,6 @@
 #pragma once
 
 typedef int CVarDLLIdentifier_t;
-typedef void *(*CreateInterfaceFn)(const char *pName, int *pReturnCode);
 
 #define FCVAR_NONE 0
 #define FCVAR_UNREGISTERED (1 << 0)
@@ -41,6 +40,8 @@ typedef void (*FnChangeCallback_t)(IConVar *var, const char *pOldValue, float fl
 
 class ConCommandBase
 {
+	friend class ConVar;
+
 public:
 	virtual ~ConCommandBase() { }
 	virtual bool IsCommand() const = 0;
@@ -50,10 +51,10 @@ public:
 	virtual const char *GetHelpText() const = 0;
 	virtual bool IsRegistered() const = 0;
 	virtual CVarDLLIdentifier_t GetDLLIdentifier() const = 0;
-	virtual void CreateBase(const char *pName, const char *pHelpString = 0, int flags = 0) = 0;
-	virtual void Init() = 0;
+	virtual void CreateBase(const char* pName, const char* pHelpString = 0, int flags = 0);
+	virtual void Init();
 
-public:
+private:
 	ConCommandBase *m_pNext;
 	bool m_bRegistered;
 	const char *m_pszName;
@@ -76,46 +77,45 @@ class ConVar : public ConCommandBase, public IConVar
 public:
 	virtual ~ConVar() { }
 
-	virtual bool IsCommand() const override
-	{
-		return false;
-	}
 	virtual bool IsFlagSet(int flag) const override
 	{
 		const ConVar *parent = m_pParent ? m_pParent : this;
 		return (parent->m_nFlags & flag) != 0;
 	}
-	virtual void AddFlags(int flags) override
-	{
-		ConVar *parent = m_pParent ? m_pParent : this;
-		parent->m_nFlags |= flags;
-	}
-	void RemoveFlags(int flags)
-	{
-		ConVar *parent = m_pParent ? m_pParent : this;
-		parent->m_nFlags &= ~flags;
-	}
-	virtual const char *GetName() const override
-	{
-		const ConVar *parent = m_pParent ? m_pParent : this;
-		return parent->m_pszName;
-	}
+
 	virtual const char *GetHelpText() const override
 	{
 		const ConVar *parent = m_pParent ? m_pParent : this;
 		return parent->m_pszHelpString;
 	}
+
 	virtual bool IsRegistered() const override
 	{
 		const ConVar *parent = m_pParent ? m_pParent : this;
 		return parent->m_bRegistered;
 	}
+
+	virtual const char *GetName() const override
+	{
+		const ConVar *parent = m_pParent ? m_pParent : this;
+		return parent->m_pszName;
+	}
+
+	virtual void AddFlags(int flags) override
+	{
+		ConVar *parent = m_pParent ? m_pParent : this;
+		parent->m_nFlags |= flags;
+	}
+
+	virtual bool IsCommand() const override
+	{
+		return false;
+	}
+
 	virtual CVarDLLIdentifier_t GetDLLIdentifier() const override
 	{
 		return 0;
 	}
-	virtual void CreateBase(const char *pName, const char *pHelpString = 0, int flags = 0) override { }
-	virtual void Init() override { }
 
 	float GetFloat() const
 	{
@@ -142,6 +142,32 @@ public:
 		return parent->m_pszString ? parent->m_pszString : "";
 	}
 
+	bool GetMin(float &minVal) const
+	{
+		const ConVar *parent = m_pParent ? m_pParent : this;
+		minVal = parent->m_fMinVal;
+		return parent->m_bHasMin;
+	}
+
+	bool GetMax(float &maxVal) const
+	{
+		const ConVar *parent = m_pParent ? m_pParent : this;
+		maxVal = parent->m_fMaxVal;
+		return parent->m_bHasMax;
+	}
+
+	const char *GetDefault() const
+	{
+		const ConVar *parent = m_pParent ? m_pParent : this;
+		return parent->m_pszDefaultValue;
+	}
+
+	void RemoveFlags(int flags)
+	{
+		ConVar *parent = m_pParent ? m_pParent : this;
+		parent->m_nFlags &= ~flags;
+	}
+
 	void SetFloatDirect(float val)
 	{
 		ConVar *parent = m_pParent ? m_pParent : this;
@@ -154,25 +180,9 @@ public:
 		parent->m_nValue = val;
 	}
 
-	const char *GetDefault() const
-	{
-		const ConVar *parent = m_pParent ? m_pParent : this;
-		return parent->m_pszDefaultValue;
-	}
-	bool GetMin(float &minVal) const
-	{
-		const ConVar *parent = m_pParent ? m_pParent : this;
-		minVal = parent->m_fMinVal;
-		return parent->m_bHasMin;
-	}
-	bool GetMax(float &maxVal) const
-	{
-		const ConVar *parent = m_pParent ? m_pParent : this;
-		maxVal = parent->m_fMaxVal;
-		return parent->m_bHasMax;
-	}
+private:
+	void Init() override;
 
-public:
 	ConVar *m_pParent;
 	const char *m_pszDefaultValue;
 	char *m_pszString;
@@ -197,7 +207,7 @@ class IAppSystem
 {
 public:
 
-	virtual bool Connect(CreateInterfaceFn factory) = 0;
+	virtual bool Connect(void *(*factory)(const char *, int *)) = 0;
 	virtual void Disconnect() = 0;
 	virtual void *QueryInterface(const char *pInterfaceName) = 0;
 	virtual InitReturnVal_t Init() = 0;

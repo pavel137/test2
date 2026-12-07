@@ -1,8 +1,12 @@
 #pragma once
-#include "sdk/sdk.h"
+
+#include "game/sdk.h"
 
 namespace Movement
 {
-	void OnCreateMove(CUserCmd *cmd, CBasePlayer *pLocal);
-	void OnApplyMouse(float &mouseX, float frameTime, CBasePlayer *pLocal);
+	inline float maxSpeed = 0.0f;
+	inline float inputFrameTime = 0.0f;
+
+	void OnCreateMove(CUserCmd *cmd, CBasePlayer *local);
+	void OnApplyMouse(float &mouseX, float frameTime, CBasePlayer *local);
 }

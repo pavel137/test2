@@ -1,67 +1,72 @@
 #include "features/commands.h"
-#include "core/globals.h"
-#include "utils/utils.h"
-#include <string>
+
+#include "features/config.h"
 
 namespace
 {
-	void ToggleFeature(bool &enabled, const char *msgFormat)
+	void ToggleFeature(bool &enabled, const char *msg)
 	{
 		enabled = !enabled;
-		Msg(msgFormat, enabled ? "ON" : "OFF");
+		Interfaces::cvar->ConsolePrintf(msg, enabled ? "ON" : "OFF");
+	}
+
+	void SetValue(float &setting, float value, bool hasValue, const char *msg, float scale = 1.0f)
+	{
+		if (hasValue)
+		{
+			setting = value / scale;
+		}
+		Interfaces::cvar->ConsolePrintf(msg, setting * scale);
 	}
 }
 
 namespace Commands
 {
-	bool Handle(const char *cmdText)
+	bool OnCbufAddText(const char *cmdText)
 	{
-		std::string cmdBuffer(cmdText);
-		char *cmd = cmdBuffer.data();
-		TrimSpaces(cmd);
+		char cmd[64];
+		float value = 0.0f;
 
-		if (strcmp(cmd, "bhop_toggle") == 0)
+		int n = std::sscanf(cmdText, "%63s %f", cmd, &value);
+		if (n < 1)
 		{
-			ToggleFeature(g_bBhopEnabled, "autobhop %s\n");
+			return false;
 		}
-		else if (strcmp(cmd, "opti_toggle") == 0)
+
+		std::string_view name(cmd);
+		bool hasValue = n == 2 && std::isfinite(value);
+
+		if (name == "bhop_toggle")
 		{
-			ToggleFeature(g_bOptimizerEnabled, "strafe optimizer %s\n");
+			ToggleFeature(Config::bhopEnabled, "autobhop %s\n");
 		}
-		else if (strcmp(cmd, "autostrafe_toggle") == 0)
+		else if (name == "opti_toggle")
 		{
-			ToggleFeature(g_bAutostrafeEnabled, "autostrafe %s\n");
+			ToggleFeature(Config::optimizerEnabled, "strafe optimizer %s\n");
 		}
-		else if (strcmp(cmd, "trainer_toggle") == 0)
+		else if (name == "autostrafe_toggle")
 		{
-			ToggleFeature(g_bTrainerEnabled, "strafe trainer %s\n");
+			ToggleFeature(Config::autoStrafeEnabled, "autostrafe %s\n");
+		}
+		else if (name == "trainer_toggle")
+		{
+			ToggleFeature(Config::trainerEnabled, "strafe trainer %s\n");
+		}
+		else if (name == "opti_gain")
+		{
+			SetValue(Config::optiGain, value, hasValue, "optimizer target gain: %.2f%%\n", 100.0f);
+		}
+		else if (name == "opti_power")
+		{
+			SetValue(Config::optiPower, value, hasValue, "optimizer power: %.2f%%\n", 100.0f);
+		}
+		else if (name == "opti_rng")
+		{
+			SetValue(Config::optiRng, value, hasValue, "optimizer rng factor: %.2f\n");
 		}
 		else
 		{
-			char *valueText = strchr(cmd, ' ');
-			if (valueText)
-				*valueText++ = '\0';
-
-			if (strcmp(cmd, "opti_gain") == 0)
-			{
-				if (valueText)
-					g_flOptiGain = atof(valueText) / 100.0;
-				Msg("optimizer target gain: %.2f%%\n", g_flOptiGain * 100.0);
-			}
-			else if (strcmp(cmd, "opti_power") == 0)
-			{
-				if (valueText)
-					g_flOptiPower = atof(valueText) / 100.0;
-				Msg("optimizer power: %.2f%%\n", g_flOptiPower * 100.0);
-			}
-			else if (strcmp(cmd, "opti_rng") == 0)
-			{
-				if (valueText)
-					g_flOptiRng = atof(valueText);
-				Msg("optimizer rng factor: %.2f\n", g_flOptiRng);
-			}
-			else
-				return false;
+			return false;
 		}
 
 		return true;

@@ -1,138 +1,145 @@
 #include "features/trainer.h"
-#include "core/globals.h"
-#include "sdk/math.h"
+
 #include <algorithm>
 #include <array>
-#include <cmath>
+
+#include "features/movement.h"
+#include "features/config.h"
+#include "game/math.h"
+#include "offsets.h"
 
 namespace
 {
 	constexpr float MIN_SPEED = 0.1f;
 	constexpr float MAX_GAIN = 30.0f;
+	constexpr int HISTORY_SIZE = 400;
+	constexpr int GRAPH_TOP_OFFSET = 10;
 
 	struct StrafeSample
 	{
-		int widthPx;
+		float fraction;
 		float gain;
 	};
 
-	std::array<StrafeSample, 400> s_history{};
-	int s_screenWidth = 1;
-	int s_screenHeight = 1;
+	std::array<StrafeSample, HISTORY_SIZE> s_history;
+
+	void RecordSample(float currentGain, float maxGain, Vector velocity, Vector wishDir)
+	{
+		float fraction = maxGain > 0.0f ? std::clamp(currentGain / maxGain, -1.0f, 1.0f) : 0.0f;
+		if (Math::AngleNormalize(Math::VectorYaw(velocity) - Math::VectorYaw(wishDir)) < 0.0f)
+		{
+			fraction = -fraction;
+		}
+
+		std::copy_backward(s_history.begin(), s_history.end() - 1, s_history.end());
+		s_history.front() = StrafeSample(fraction, currentGain);
+	}
+
+	void DrawGraph(int screenWidth, int screenHeight)
+	{
+		int centerX = screenWidth / 2;
+		int topY = screenHeight / 5 + GRAPH_TOP_OFFSET;
+		int bottomY = topY + HISTORY_SIZE;
+		float maxBarWidth = screenWidth / 16.0f;
+
+		for (int i = 0; i < HISTORY_SIZE; i++)
+		{
+			StrafeSample &sample = s_history[i];
+			int barWidth = static_cast<int>(maxBarWidth * sample.fraction);
+			if (barWidth == 0)
+			{
+				continue;
+			}
+
+			if (sample.gain < 0.0f)
+			{
+				Interfaces::surface->DrawSetColor(255, 100, 0, 127);
+			}
+			else
+			{
+				Interfaces::surface->DrawSetColor(0, 100, 255, 127);
+			}
+
+			int y = bottomY - 1 - i;
+			int endX = centerX + barWidth;
+			auto [x0, x1] = std::minmax(centerX, endX);
+			Interfaces::surface->DrawFilledRect(x0, y, x1, y + 1);
+		}
+
+		Interfaces::surface->DrawSetColor(0, 255, 0, 127);
+		Interfaces::surface->DrawFilledRect(centerX - 1, topY, centerX + 1, bottomY);
+	}
 }
 
 namespace Trainer
 {
-	void Update(CUserCmd *cmd, CBasePlayer *pLocal)
+	void OnCreateMove(CUserCmd *cmd, CBasePlayer *local)
 	{
-		float maxSpeed = g_flMaxSpeed;
-		float tickInterval = g_pGlobalVars->interval_per_tick;
-		float accelSpeed = maxSpeed * sv_accelerate->GetFloat() * tickInterval;
-		bool onGround = (pLocal->GetFlags() & FL_ONGROUND) && !(cmd->buttons & IN_JUMP);
-		Vector velocity = pLocal->GetVelocity();
-		velocity.z = 0.0f;
+		float maxSpeed = Movement::maxSpeed;
+		float tickInterval = Interfaces::globalVars->interval_per_tick;
+		float accelSpeed = maxSpeed * Cvars::sv_accelerate->GetFloat() * tickInterval * local->GetSurfaceFriction();
+		bool onGround = (local->GetFlags() & FL_ONGROUND) && !(cmd->buttons & IN_JUMP);
+		Vector velocity = local->GetVelocity();
 
 		QAngle angles(0.0f, cmd->viewangles.y, 0.0f);
 		Vector forward, right;
-		AngleVectors(angles, &forward, &right, nullptr);
+		Math::AngleVectors(angles, &forward, &right, nullptr);
 
 		Vector wishDir = forward * cmd->forwardmove + right * cmd->sidemove;
-		float wishSpeed = VectorNormalize(wishDir);
-		if (wishSpeed > maxSpeed)
-		{
-			wishSpeed = maxSpeed;
-		}
+		float wishSpeed = std::min(Math::VectorNormalize(wishDir), maxSpeed);
 
 		float maxGain = MAX_GAIN;
 		float speed = velocity.Length2D();
 		if (onGround && speed > MIN_SPEED && wishSpeed > MIN_SPEED)
 		{
-			float stopSpeed = sv_stopspeed->GetFloat();
-			float friction = sv_friction->GetFloat() * tickInterval * pLocal->GetSurfaceFriction();
-			float control = speed < stopSpeed ? stopSpeed : speed;
+			float stopSpeed = Cvars::sv_stopspeed->GetFloat();
+			float friction = Cvars::sv_friction->GetFloat() * tickInterval * local->GetSurfaceFriction();
+			float control = std::max(speed, stopSpeed);
 			float drop = control * friction;
 
-			float maxControl = maxSpeed < stopSpeed ? stopSpeed : maxSpeed;
+			float maxControl = std::max(maxSpeed, stopSpeed);
 			maxGain = accelSpeed - maxControl * friction;
 
-			float newSpeed = speed - drop;
-			if (newSpeed < 0.0f)
-			{
-				newSpeed = 0.0f;
-			}
+			float newSpeed = std::max(speed - drop, 0.0f);
 
 			velocity *= newSpeed / speed;
-			speed = velocity.Length2D();
+			speed = newSpeed;
 		}
 
 		float currentGain = velocity.Dot(wishDir);
 		if (onGround && speed > MIN_SPEED)
 		{
 			float minSpeed = maxSpeed - accelSpeed;
-			if (wishSpeed <= MIN_SPEED || speed < minSpeed || maxGain <= 0.0f)
+			if (wishSpeed > MIN_SPEED && speed >= minSpeed && maxGain > 0.0f)
+			{
+				currentGain -= minSpeed;
+			}
+			else
 			{
 				maxGain = MAX_GAIN;
 				currentGain = 0.0f;
 			}
-			else
-			{
-				currentGain -= minSpeed;
-			}
 		}
 
-		float gain = currentGain;
-
-		if (AngleNormalize(VectorYaw(velocity) - VectorYaw(wishDir)) < 0.0f)
-		{
-			gain = -gain;
-		}
-
-		if (fabsf(gain) > maxGain)
-		{
-			gain = copysign(maxGain, gain);
-		}
-
-		float maxWidth = s_screenWidth / 16.0f;
-		int width = maxGain > 0.0f ? int(maxWidth * (gain / maxGain)) : 0;
-
-		std::copy_backward(s_history.begin(), s_history.end() - 1, s_history.end());
-		s_history.front() = { width, currentGain };
+		RecordSample(currentGain, maxGain, velocity, wishDir);
 	}
 
-	void Render()
+	void OnPaintTraverse(std::uintptr_t vguiPanel)
 	{
-		if (!g_pEngineClient || !g_pEngineClient->IsInGame() || !g_bTrainerEnabled)
-			return;
-
-		g_pEngineClient->GetScreenSize(s_screenWidth, s_screenHeight);
-
-		int centerX = s_screenWidth / 2 - 1;
-		int sampleCount = int(s_history.size());
-		int topY = s_screenHeight / 5 + 10;
-		int bottomY = topY + sampleCount;
-
-		for (int i = sampleCount - 1; i >= 0; --i)
+		if (!Config::trainerEnabled || !Interfaces::engine->IsInGame())
 		{
-			StrafeSample &sample = s_history[i];
-			bool loss = sample.gain < 0.0f;
-			g_pSurface->DrawSetColor(loss ? 255 : 0, 100, loss ? 0 : 255, 127);
-
-			if (sample.widthPx == 0)
-				continue;
-
-			int y = bottomY - 1 - i;
-			int endX = centerX + sample.widthPx;
-			if (sample.widthPx < 0)
-			{
-				g_pSurface->DrawFilledRect(endX, y, centerX, y + 1);
-			}
-			else
-			{
-				g_pSurface->DrawFilledRect(centerX, y, endX, y + 1);
-			}
+			return;
 		}
 
-		g_pSurface->DrawSetColor(0, 255, 0, 127);
-		g_pSurface->DrawFilledRect(centerX - 1, topY, centerX + 1, bottomY);
+		const char *panelName = Interfaces::panel->GetName(vguiPanel);
+		if (!panelName || std::strcmp(panelName, Offsets::rootPanel))
+		{
+			return;
+		}
+
+		int screenWidth = 0;
+		int screenHeight = 0;
+		Interfaces::engine->GetScreenSize(screenWidth, screenHeight);
+		DrawGraph(screenWidth, screenHeight);
 	}
 }

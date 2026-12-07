@@ -1,4 +1,4 @@
-#include "sdk/crc32.h"
+#include "game/crc32.h"
 
 static const CRC32_t pulCRCTable[256] =
 {
@@ -49,26 +49,96 @@ static const CRC32_t pulCRCTable[256] =
 
 void CRC32_Init(CRC32_t *pulCRC)
 {
-	*pulCRC = 0xFFFFFFFF;
+	*pulCRC = CRC32_INIT_VALUE;
 }
 
 void CRC32_Final(CRC32_t *pulCRC)
 {
-	*pulCRC = ~(*pulCRC);
+	*pulCRC ^= CRC32_XOR_VALUE;
 }
 
 void CRC32_ProcessBuffer(CRC32_t *pulCRC, const void *pBuffer, int nBuffer)
 {
-	const unsigned char *pb = (const unsigned char *)pBuffer;
 	CRC32_t ulCrc = *pulCRC;
-	while (nBuffer-- > 0)
+	unsigned char *pb = (unsigned char *)pBuffer;
+	unsigned int nFront;
+	int nMain;
+
+JustAfew:
+
+	switch (nBuffer)
 	{
-		ulCrc = pulCRCTable[(ulCrc ^ *pb++) & 0xFF] ^ (ulCrc >> 8);
+	case 7:
+		ulCrc = pulCRCTable[*pb++ ^ (unsigned char)ulCrc] ^ (ulCrc >> 8);
+
+	case 6:
+		ulCrc = pulCRCTable[*pb++ ^ (unsigned char)ulCrc] ^ (ulCrc >> 8);
+
+	case 5:
+		ulCrc = pulCRCTable[*pb++ ^ (unsigned char)ulCrc] ^ (ulCrc >> 8);
+
+	case 4:
+		ulCrc ^= LittleLong(*(CRC32_t*)pb);
+		ulCrc = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
+		ulCrc = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
+		ulCrc = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
+		ulCrc = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
+		*pulCRC = ulCrc;
+		return;
+
+	case 3:
+		ulCrc = pulCRCTable[*pb++ ^ (unsigned char)ulCrc] ^ (ulCrc >> 8);
+
+	case 2:
+		ulCrc = pulCRCTable[*pb++ ^ (unsigned char)ulCrc] ^ (ulCrc >> 8);
+
+	case 1:
+		ulCrc = pulCRCTable[*pb++ ^ (unsigned char)ulCrc] ^ (ulCrc >> 8);
+
+	case 0:
+		*pulCRC = ulCrc;
+		return;
 	}
-	*pulCRC = ulCrc;
+
+	// We may need to do some alignment work up front, and at the end, so that
+	// the main loop is aligned and only has to worry about 8 byte at a time.
+	//
+	// The low-order two bits of pb and nBuffer in total control the
+	// upfront work.
+	//
+	nFront = ((unsigned long long)pb) & 3;
+	nBuffer -= nFront;
+	switch (nFront)
+	{
+	case 3:
+		ulCrc = pulCRCTable[*pb++ ^ (unsigned char)ulCrc] ^ (ulCrc >> 8);
+	case 2:
+		ulCrc = pulCRCTable[*pb++ ^ (unsigned char)ulCrc] ^ (ulCrc >> 8);
+	case 1:
+		ulCrc = pulCRCTable[*pb++ ^ (unsigned char)ulCrc] ^ (ulCrc >> 8);
+	}
+
+	nMain = nBuffer >> 3;
+	while (nMain--)
+	{
+		ulCrc ^= LittleLong(*(CRC32_t*)pb);
+		ulCrc = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
+		ulCrc = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
+		ulCrc = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
+		ulCrc = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
+		ulCrc ^= LittleLong(*(CRC32_t*)(pb + 4));
+		ulCrc = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
+		ulCrc = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
+		ulCrc = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
+		ulCrc = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
+		pb += 8;
+	}
+
+	nBuffer &= 7;
+	goto JustAfew;
 }
 
-CRC32_t CRC32_GetTableEntry(unsigned int slot)
+CRC32_t	CRC32_GetTableEntry(unsigned int slot)
 {
-	return pulCRCTable[slot & 0xFFu];
+	return pulCRCTable[(unsigned char)slot];
 }
