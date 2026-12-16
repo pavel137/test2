@@ -49,11 +49,7 @@ public:
 	NETVAR(Vector, GetMins, "DT_CSPlayer", "m_vecMins")
 	NETVAR(Vector, GetMaxs, "DT_CSPlayer", "m_vecMaxs")
 	DATAMAP(std::uint8_t, GetMoveType, this, "m_MoveType")
-
-	float GetSurfaceFriction()
-	{
-		return Utils::OffsetRef<float>(this, Offsets::surfaceFriction);
-	}
+	DATAMAP(float, GetSurfaceFriction, this, "m_surfaceFriction")
 };
 
 struct CGameMovement

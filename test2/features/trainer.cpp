@@ -89,36 +89,35 @@ namespace Trainer
 		float wishSpeed = std::min(Math::VectorNormalize(wishDir), maxSpeed);
 
 		float maxGain = MAX_GAIN;
+		float currentGain = 0.0f;
 		float speed = velocity.Length2D();
-		if (onGround && speed > MIN_SPEED && wishSpeed > MIN_SPEED)
+
+		if (onGround)
 		{
-			float stopSpeed = Cvars::sv_stopspeed->GetFloat();
-			float friction = Cvars::sv_friction->GetFloat() * tickInterval * local->GetSurfaceFriction();
-			float control = std::max(speed, stopSpeed);
-			float drop = control * friction;
+			if (speed > MIN_SPEED && wishSpeed > MIN_SPEED)
+			{
+				float stopSpeed = Cvars::sv_stopspeed->GetFloat();
+				float friction = Cvars::sv_friction->GetFloat() * tickInterval * local->GetSurfaceFriction();
+				float drop = std::max(speed, stopSpeed) * friction;
+				float newSpeed = std::max(speed - drop, 0.0f);
 
-			float maxControl = std::max(maxSpeed, stopSpeed);
-			maxGain = accelSpeed - maxControl * friction;
+				velocity *= newSpeed / speed;
 
-			float newSpeed = std::max(speed - drop, 0.0f);
-
-			velocity *= newSpeed / speed;
-			speed = newSpeed;
+				float minSpeed = maxSpeed - accelSpeed;
+				float groundMaxGain = accelSpeed - std::max(maxSpeed, stopSpeed) * friction;
+				if (newSpeed > MIN_SPEED && newSpeed >= minSpeed && groundMaxGain > 0.0f)
+				{
+					currentGain = velocity.Dot(wishDir) - minSpeed;
+					if (currentGain > 0.0f)
+					{
+						maxGain = groundMaxGain;
+					}
+				}
+			}
 		}
-
-		float currentGain = velocity.Dot(wishDir);
-		if (onGround && speed > MIN_SPEED)
+		else
 		{
-			float minSpeed = maxSpeed - accelSpeed;
-			if (wishSpeed > MIN_SPEED && speed >= minSpeed && maxGain > 0.0f)
-			{
-				currentGain -= minSpeed;
-			}
-			else
-			{
-				maxGain = MAX_GAIN;
-				currentGain = 0.0f;
-			}
+			currentGain = velocity.Dot(wishDir);
 		}
 
 		RecordSample(currentGain, maxGain, velocity, wishDir);

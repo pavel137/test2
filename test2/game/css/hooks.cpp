@@ -106,15 +106,10 @@ namespace Hooks
 		void *createMove = (*reinterpret_cast<void ***>(Interfaces::client))[Offsets::createMoveIdx];
 		void *paintTraverse = (*reinterpret_cast<void ***>(Interfaces::panel))[Offsets::paintTraverseIdx];
 		void *checkParameters = (*reinterpret_cast<void ***>(Interfaces::gameMovement))[Offsets::checkParametersIdx];
+		void *applyMouse = (*reinterpret_cast<void ***>(Interfaces::input))[Offsets::applyMouseIdx];
 
-		void *applyMouse = Utils::FindSignature(Offsets::clientDll, Offsets::applyMouseSig).As<void *>();
 		void *controllerMove = Utils::FindSignature(Offsets::clientDll, Offsets::controllerMoveSig).As<void *>();
 		void *cbufAddText = Utils::FindSignature(Offsets::engineDll, Offsets::cbufAddTextSig).As<void *>();
-
-		if (!applyMouse || !controllerMove || !cbufAddText)
-		{
-			return false;
-		}
 
 		MH_Initialize();
 		MH_CreateHook(createMove, &HookedCreateMove, reinterpret_cast<void **>(&s_clientCreateMove));

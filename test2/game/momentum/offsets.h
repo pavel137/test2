@@ -29,14 +29,14 @@ namespace Offsets
 	constexpr std::size_t hostFrameTimeIdx = 28;
 	constexpr std::size_t paintTraverseIdx = 41;
 	constexpr std::size_t clientCmdIdx = 41;
+	constexpr std::size_t applyMouseIdx = 59;
 
 	constexpr std::ptrdiff_t globalVars = 0x2C;
 	constexpr std::ptrdiff_t cbufAddTextCall = 0x2D;
 
-	constexpr const char *applyMouseSig = "41 57 41 56 56 57 55 53 48 83 EC 68 44 0F 29 4C 24 50 44 0F 29 44 24 40 0F 29 7C 24 30 0F 29 74 24 20 4C";
-	constexpr const char *mouseMoveSig = "41 57 41 56 56 57 53 48 81 EC 80 00 00 00 44 0F 29 44 24 70 0F 29 7C 24 60 0F 29 74 24 50 48";
-	constexpr const char *traceFilterSimpleCtorSig = "48 89 C8 4C 8D 15 ? ? ? ? 4C 89 10 48 89 50 08 44 89 40 10 4C";
-	constexpr const char *checkParametersSig = "56 57 48 83 EC 68 0F 29 7C 24 50 0F 29 74 24 40 48 8B 01";
+	constexpr const char *mouseMoveSig = "41 57 41 56 56 57 53 48 81 EC ? ? ? ? 44 0F 29 44 24 ? 0F 29 7C 24 ? 0F 29 74 24 ? 48 89 CE";
+	constexpr const char *traceFilterSimpleCtorSig = "48 89 C8 4C 8D 15 ? ? ? ? 4C 89 10 48 89 50 08 44 89 40 10 4C 89 48 18 C3";
+	constexpr const char *checkParametersSig = "56 57 48 83 EC ? 0F 29 7C 24 ? 0F 29 74 24 ? 48 8B 01 48 89 CE";
 
 	constexpr const char *rootPanel = "SDK Root Panel";
 }

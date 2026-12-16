@@ -86,6 +86,8 @@ namespace SDK
 			.Add(Offsets::globalVars)
 			.ResolveRel32(3)
 			.As<CGlobalVarsBase **>();
+
+		Interfaces::cvar->FindVar("m_rawinput")->SetValue(2);
 #endif
 
 		Interfaces::input = *Utils::Address(static_cast<std::uint8_t *>(clientVtable[Offsets::activateMouseIdx]))
